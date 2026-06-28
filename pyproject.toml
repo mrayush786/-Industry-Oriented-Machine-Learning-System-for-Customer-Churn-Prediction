@@ -1,0 +1,33 @@
+[tool.pyrefly]
+# Point to the correct Python interpreter where packages are installed
+python_interpreter = "C:\\Program Files\\Python39\\python.exe"
+
+# Additional site-package paths
+python_path = [
+    "backend",
+    "C:\\Users\\ayush\\AppData\\Roaming\\Python\\Python39\\site-packages",
+    "C:\\Program Files\\Python39\\lib\\site-packages",
+    "C:\\Program Files\\Python39\\lib",
+]
+
+# Suppress noisy import errors for dynamic sys.path manipulation
+ignore_missing_imports = true
+
+# Exclude generated/non-source paths
+exclude = [
+    "**/__pycache__/**",
+    "**/models/*.pkl",
+    "**/data/churn_data.csv",
+]
+
+[tool.pyright]
+# Tell Pylance/Pyright to treat "backend" as an additional import root
+# so that "from ml.pipeline import ..." resolves correctly.
+extraPaths = ["backend"]
+
+# Silence missing type-stub warnings (e.g. flask_cors → types-Flask-Cors)
+reportMissingModuleSource = "none"
+reportMissingTypeStubs = "none"
+
+# Use basic type-checking mode — avoids overly strict inference errors
+typeCheckingMode = "basic"

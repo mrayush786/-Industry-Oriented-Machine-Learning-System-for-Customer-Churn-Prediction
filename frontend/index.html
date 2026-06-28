@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BehaviorIQ — Industry Customer Behavior Analysis Platform</title>
+  <meta name="description" content="Industry-grade customer behavior analysis with ML-powered churn prediction, RFM segmentation, revenue forecasting, cohort analysis and AI recommendations." />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ── Loading Overlay ──────────────────────────────────────── -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loader-ring">
+    <div class="loader-ring-inner"></div>
+  </div>
+  <div class="loading-text" id="loadingText">Initializing BehaviorIQ</div>
+  <div class="loading-sub" id="loadingStatus">Connecting to ML backend…</div>
+  <div class="loading-steps" id="loadingSteps">
+    <div class="step" id="step1">⏳ Checking backend</div>
+    <div class="step" id="step2">⏳ Loading ML models</div>
+    <div class="step" id="step3">⏳ Processing analytics</div>
+  </div>
+</div>
+
+<!-- ── Toast Container ──────────────────────────────────────── -->
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="app-wrapper">
+
+  <!-- ── Sidebar ──────────────────────────────────────────────── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon-wrap">
+        <span class="logo-icon-glyph">📊</span>
+      </div>
+      <div class="logo-text-wrap">
+        <span class="logo-brand">BehaviorIQ</span>
+        <span class="logo-sub">Customer Analytics</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">MAIN</div>
+      <a class="nav-item active" data-tab="overview" onclick="switchTab('overview', this)">
+        <span class="nav-icon">🏠</span>
+        <span class="nav-label">Overview</span>
+        <span class="nav-badge" id="navBadgeOverview"></span>
+      </a>
+      <a class="nav-item" data-tab="analytics" onclick="switchTab('analytics', this)">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Analytics</span>
+      </a>
+
+      <div class="nav-section-label">INTELLIGENCE</div>
+      <a class="nav-item" data-tab="segmentation" onclick="switchTab('segmentation', this)">
+        <span class="nav-icon">🎯</span>
+        <span class="nav-label">Segmentation</span>
+        <span class="nav-new">New</span>
+      </a>
+      <a class="nav-item" data-tab="forecasting" onclick="switchTab('forecasting', this)">
+        <span class="nav-icon">📈</span>
+        <span class="nav-label">Forecasting</span>
+        <span class="nav-new">New</span>
+      </a>
+      <a class="nav-item" data-tab="cohort" onclick="switchTab('cohort', this)">
+        <span class="nav-icon">🔄</span>
+        <span class="nav-label">Cohort Analysis</span>
+        <span class="nav-new">New</span>
+      </a>
+
+      <div class="nav-section-label">ACTIONS</div>
+      <a class="nav-item" data-tab="predictions" onclick="switchTab('predictions', this)">
+        <span class="nav-icon">⚡</span>
+        <span class="nav-label">Predictions</span>
+      </a>
+      <a class="nav-item" data-tab="customers" onclick="switchTab('customers', this)">
+        <span class="nav-icon">👥</span>
+        <span class="nav-label">Customers</span>
+      </a>
+      <a class="nav-item" data-tab="recommendations" onclick="switchTab('recommendations', this)">
+        <span class="nav-icon">🤖</span>
+        <span class="nav-label">Recommendations</span>
+        <span class="nav-new">New</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="status-indicator" id="sidebarStatus">
+        <div class="status-dot loading" id="statusDot"></div>
+        <span id="statusText">Connecting…</span>
+      </div>
+      <div class="sidebar-actions">
+        <button class="btn-sidebar-action" id="trainBtn" onclick="triggerTraining()">⚡ Retrain Models</button>
+        <button class="btn-sidebar-action secondary" onclick="exportAnalysis()">📤 Export Report</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Main Content ────────────────────────────────────────── -->
+  <main class="main-content">
+
+    <!-- ── Top Bar ─────────────────────────────────────────────── -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="sidebar-toggle" onclick="toggleSidebar()" id="sidebarToggle">☰</button>
+        <div class="breadcrumb" id="breadcrumb">
+          <span>BehaviorIQ</span> <span class="sep">›</span> <span id="currentTabName">Overview</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="model-selector-wrap">
+          <label>Active Model:</label>
+          <select class="topbar-select" id="globalModelSelect">
+            <option value="Random Forest">🌲 Random Forest</option>
+            <option value="XGBoost">⚡ XGBoost</option>
+            <option value="Logistic Regression">📈 Logistic Regression</option>
+          </select>
+        </div>
+        <div class="topbar-stat" id="topbarChurnRate">
+          <span class="ts-label">Churn Rate</span>
+          <span class="ts-value" id="headerChurnRate">—</span>
+        </div>
+        <div class="topbar-stat" id="topbarAuc">
+          <span class="ts-label">Best AUC</span>
+          <span class="ts-value" id="headerAuc">—</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- =========================================================
+         TAB: OVERVIEW
+         ========================================================= -->
+    <section class="tab-panel active" id="tab-overview">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h1 class="panel-title">Executive Overview</h1>
+          <p class="panel-subtitle">Industry-grade customer behavior intelligence at a glance</p>
+        </div>
+        <div class="panel-hero-badge">🏭 Industry ML System</div>
+      </div>
+
+      <!-- KPI Grid -->
+      <div class="kpi-grid" id="kpiGrid">
+        <div class="kpi-card blue fade-in stagger-1">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap blue">👥</div>
+            <div class="kpi-trend-badge" id="kpiTotalTrend">+3%</div>
+          </div>
+          <div class="kpi-value" id="kpiTotal">—</div>
+          <div class="kpi-label">Total Customers</div>
+          <div class="kpi-sub">in analysis dataset</div>
+        </div>
+        <div class="kpi-card rose fade-in stagger-2">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap rose">📉</div>
+            <div class="kpi-trend-badge negative" id="kpiChurnTrend">↑ At Risk</div>
+          </div>
+          <div class="kpi-value" id="kpiChurnRate">—</div>
+          <div class="kpi-label">Churn Rate</div>
+          <div class="kpi-sub">overall churn percentage</div>
+        </div>
+        <div class="kpi-card emerald fade-in stagger-3">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap emerald">🎯</div>
+          </div>
+          <div class="kpi-value" id="kpiBestAuc">—</div>
+          <div class="kpi-label">Best Model AUC</div>
+          <div class="kpi-sub" id="kpiBestName">not yet trained</div>
+        </div>
+        <div class="kpi-card amber fade-in stagger-4">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap amber">💰</div>
+          </div>
+          <div class="kpi-value" id="kpiRevRisk">—</div>
+          <div class="kpi-label">Revenue at Risk</div>
+          <div class="kpi-sub">monthly, churned customers</div>
+        </div>
+        <div class="kpi-card violet fade-in stagger-5">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap violet">⭐</div>
+          </div>
+          <div class="kpi-value" id="kpiSatisfaction">—</div>
+          <div class="kpi-label">Avg Satisfaction</div>
+          <div class="kpi-sub">out of 10.0 score</div>
+        </div>
+        <div class="kpi-card cyan fade-in stagger-6">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap cyan">💳</div>
+          </div>
+          <div class="kpi-value" id="kpiAvgCharges">—</div>
+          <div class="kpi-label">Avg Monthly Bill</div>
+          <div class="kpi-sub">per customer / month</div>
+        </div>
+        <div class="kpi-card indigo fade-in stagger-7">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap indigo">📣</div>
+          </div>
+          <div class="kpi-value" id="kpiNPS">—</div>
+          <div class="kpi-label">Net Promoter Score</div>
+          <div class="kpi-sub">customer loyalty index</div>
+        </div>
+        <div class="kpi-card teal fade-in stagger-8">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap teal">⏱️</div>
+          </div>
+          <div class="kpi-value" id="kpiAvgTenure">—</div>
+          <div class="kpi-label">Avg Tenure</div>
+          <div class="kpi-sub">months per customer</div>
+        </div>
+      </div>
+
+      <!-- Overview Charts Row -->
+      <div class="chart-row-2 mt-24">
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div>
+              <div class="chart-card-title">Churned vs Retained</div>
+              <div class="chart-card-sub">Overall customer retention split</div>
+            </div>
+          </div>
+          <div class="chart-container sm">
+            <canvas id="donutChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div>
+              <div class="chart-card-title">Churn Rate by Contract Type</div>
+              <div class="chart-card-sub">Contract commitment vs churn probability</div>
+            </div>
+          </div>
+          <div class="chart-container sm">
+            <canvas id="contractChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div>
+              <div class="chart-card-title">Model Performance</div>
+              <div class="chart-card-sub">AUC scores — all models</div>
+            </div>
+          </div>
+          <div class="chart-container sm">
+            <canvas id="modelCompareChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Insights -->
+      <div class="insights-row mt-24" id="insightsRow">
+        <div class="insight-card critical" id="insightChurn">
+          <div class="insight-icon">⚠️</div>
+          <div class="insight-body">
+            <div class="insight-title">High Churn Risk</div>
+            <div class="insight-text" id="insightChurnText">Loading…</div>
+          </div>
+        </div>
+        <div class="insight-card positive" id="insightRetain">
+          <div class="insight-icon">✅</div>
+          <div class="insight-body">
+            <div class="insight-title">Retention Opportunity</div>
+            <div class="insight-text" id="insightRetainText">Loading…</div>
+          </div>
+        </div>
+        <div class="insight-card info" id="insightModel">
+          <div class="insight-icon">🤖</div>
+          <div class="insight-body">
+            <div class="insight-title">ML Model Insight</div>
+            <div class="insight-text" id="insightModelText">Loading…</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB: ANALYTICS
+         ========================================================= -->
+    <section class="tab-panel" id="tab-analytics">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h1 class="panel-title">Churn Analytics</h1>
+          <p class="panel-subtitle">Deep-dive into churn patterns, model performance, and feature drivers</p>
+        </div>
+      </div>
+
+      <!-- Distribution Charts -->
+      <div class="section-label">📊 Churn Distribution</div>
+      <div class="chart-row-2">
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div class="chart-card-title">Churn by Tenure</div>
+            <div class="chart-card-sub">How long customers stay before churning</div>
+          </div>
+          <div class="chart-container">
+            <canvas id="tenureChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div class="chart-card-title">Churn by Internet Service</div>
+            <div class="chart-card-sub">Service type impact on retention</div>
+          </div>
+          <div class="chart-container">
+            <canvas id="internetChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-card mt-20">
+        <div class="chart-card-header">
+          <div class="chart-card-title">Monthly Charges Distribution</div>
+          <div class="chart-card-sub">Churned vs retained customers by billing amount</div>
+        </div>
+        <div class="chart-container">
+          <canvas id="monthlyChargesChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Model Comparison -->
+      <div class="section-label mt-32">🏆 Model Performance Comparison</div>
+      <div class="model-tabs" id="modelTabs">
+        <button class="model-tab active" data-model="Random Forest" onclick="switchModel(this)">
+          🌲 Random Forest
+        </button>
+        <button class="model-tab" data-model="XGBoost" onclick="switchModel(this)">
+          ⚡ XGBoost
+        </button>
+        <button class="model-tab" data-model="Logistic Regression" onclick="switchModel(this)">
+          📈 Logistic Regression
+        </button>
+      </div>
+
+      <div class="metrics-grid" id="metricsGrid">
+        <div class="metric-chip">
+          <div class="metric-chip-label">Accuracy</div>
+          <div class="metric-chip-value good" id="mAccuracy">—</div>
+        </div>
+        <div class="metric-chip">
+          <div class="metric-chip-label">Precision</div>
+          <div class="metric-chip-value good" id="mPrecision">—</div>
+        </div>
+        <div class="metric-chip">
+          <div class="metric-chip-label">Recall</div>
+          <div class="metric-chip-value good" id="mRecall">—</div>
+        </div>
+        <div class="metric-chip">
+          <div class="metric-chip-label">F1 Score</div>
+          <div class="metric-chip-value good" id="mF1">—</div>
+        </div>
+        <div class="metric-chip">
+          <div class="metric-chip-label">ROC AUC</div>
+          <div class="metric-chip-value good" id="mAuc">—</div>
+        </div>
+      </div>
+
+      <div class="chart-row-2 mt-20">
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div class="chart-card-title">ROC Curve</div>
+            <div class="chart-card-sub" id="rocSubtitle">Selected model</div>
+          </div>
+          <div class="chart-container">
+            <canvas id="rocChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div class="chart-card-title">Confusion Matrix</div>
+            <div class="chart-card-sub" id="cmSubtitle">Selected model</div>
+          </div>
+          <div class="cm-wrapper">
+            <table class="cm-table">
+              <thead>
+                <tr>
+                  <th></th>
+                  <th class="cm-pred-no">Pred: No Churn</th>
+                  <th class="cm-pred-yes">Pred: Churn</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="cm-actual-no">Actual: No Churn</td>
+                  <td class="cm-cell tn" id="cmTN">—</td>
+                  <td class="cm-cell fp" id="cmFP">—</td>
+                </tr>
+                <tr>
+                  <td class="cm-actual-yes">Actual: Churn</td>
+                  <td class="cm-cell fn" id="cmFN">—</td>
+                  <td class="cm-cell tp" id="cmTP">—</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feature Importance -->
+      <div class="section-label mt-32">🔬 Feature Importance</div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <div>
+            <div class="chart-card-title">Top Predictive Features</div>
+            <div class="chart-card-sub">Which factors most influence churn prediction</div>
+          </div>
+          <select class="topbar-select sm" id="featureModelSelect" onchange="loadFeatureImportance()">
+            <option value="Random Forest">Random Forest</option>
+            <option value="XGBoost">XGBoost</option>
+            <option value="Logistic Regression">Logistic Regression</option>
+          </select>
+        </div>
+        <div class="chart-container tall">
+          <canvas id="featureChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB: SEGMENTATION
+         ========================================================= -->
+    <section class="tab-panel" id="tab-segmentation">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h1 class="panel-title">Customer Segmentation</h1>
+          <p class="panel-subtitle">RFM analysis + K-Means clustering — understand who your customers really are</p>
+        </div>
+      </div>
+
+      <!-- Segment Cards -->
+      <div class="segment-cards" id="segmentCards">
+        <div class="segment-skeleton" id="segSkeleton">
+          <div class="skeleton-pulse"></div>
+        </div>
+      </div>
+
+      <!-- RFM Scatter -->
+      <div class="chart-row-2 mt-24">
+        <div class="chart-card span-2">
+          <div class="chart-card-header">
+            <div>
+              <div class="chart-card-title">RFM Scatter Plot — Customer Clusters</div>
+              <div class="chart-card-sub">Recency vs. Monetary Value — sized by Frequency</div>
+            </div>
+            <div class="legend-pills" id="scatterLegend"></div>
+          </div>
+          <div class="chart-container tall">
+            <canvas id="rfmScatterChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Segment Detail Charts -->
+      <div class="chart-row-2 mt-20">
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div class="chart-card-title">Segment Size Distribution</div>
+            <div class="chart-card-sub">Customer count per segment</div>
+          </div>
+          <div class="chart-container sm">
+            <canvas id="segmentPieChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div class="chart-card-title">Churn Rate by Segment</div>
+            <div class="chart-card-sub">Risk level comparison</div>
+          </div>
+          <div class="chart-container sm">
+            <canvas id="segmentChurnChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB: FORECASTING
+         ========================================================= -->
+    <section class="tab-panel" id="tab-forecasting">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h1 class="panel-title">Revenue Forecasting</h1>
+          <p class="panel-subtitle">12-month MRR projections, LTV analysis, and churn cost estimation</p>
+        </div>
+      </div>
+
+      <!-- Forecast KPIs -->
+      <div class="forecast-kpis" id="forecastKpis">
+        <div class="fkpi-card">
+          <div class="fkpi-icon">💵</div>
+          <div class="fkpi-value" id="fkpiCurrentMRR">—</div>
+          <div class="fkpi-label">Current MRR</div>
+        </div>
+        <div class="fkpi-card">
+          <div class="fkpi-icon">📈</div>
+          <div class="fkpi-value" id="fkpiProjectedMRR">—</div>
+          <div class="fkpi-label">Projected MRR (12m)</div>
+        </div>
+        <div class="fkpi-card negative">
+          <div class="fkpi-icon">📉</div>
+          <div class="fkpi-value" id="fkpiChurnCost">—</div>
+          <div class="fkpi-label">Total Churn Cost (12m)</div>
+        </div>
+        <div class="fkpi-card positive">
+          <div class="fkpi-icon">🛡️</div>
+          <div class="fkpi-value" id="fkpiRevenueSaved">—</div>
+          <div class="fkpi-label">Est. Revenue Saved</div>
+        </div>
+      </div>
+
+      <!-- MRR Forecast Chart -->
+      <div class="chart-card mt-24">
+        <div class="chart-card-header">
+          <div>
+            <div class="chart-card-title">12-Month MRR Forecast</div>
+            <div class="chart-card-sub">Baseline, optimistic (−30% churn), and pessimistic scenarios</div>
+          </div>
+        </div>
+        <div class="chart-container">
+          <canvas id="mrrForecastChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-row-2 mt-20">
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div class="chart-card-title">Customer LTV Distribution</div>
+            <div class="chart-card-sub">Churned vs retained — lifetime value buckets</div>
+          </div>
+          <div class="chart-container">
+            <canvas id="ltvDistChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div class="chart-card-title">Monthly Churn Loss</div>
+            <div class="chart-card-sub">Revenue lost per month to churn</div>
+          </div>
+          <div class="chart-container">
+            <canvas id="churnLossChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Regional Analysis -->
+      <div class="section-label mt-32">🗺️ Regional Analysis</div>
+      <div class="chart-row-2">
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div class="chart-card-title">Revenue by Region</div>
+            <div class="chart-card-sub">Monthly revenue contribution per region</div>
+          </div>
+          <div class="chart-container sm">
+            <canvas id="regionalRevenueChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div class="chart-card-title">Churn Rate by Region</div>
+            <div class="chart-card-sub">Geographic churn distribution</div>
+          </div>
+          <div class="chart-container sm">
+            <canvas id="regionalChurnChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Satisfaction Trends -->
+      <div class="chart-card mt-20">
+        <div class="chart-card-header">
+          <div class="chart-card-title">Satisfaction & NPS Trend</div>
+          <div class="chart-card-sub">12-month customer sentiment trajectory</div>
+        </div>
+        <div class="chart-container">
+          <canvas id="satisfactionTrendChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB: COHORT ANALYSIS
+         ========================================================= -->
+    <section class="tab-panel" id="tab-cohort">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h1 class="panel-title">Cohort Analysis</h1>
+          <p class="panel-subtitle">Track retention rates across customer acquisition cohorts over time</p>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <div>
+            <div class="chart-card-title">Cohort Retention Heatmap</div>
+            <div class="chart-card-sub">% of customers retained per cohort by month (darker = higher retention)</div>
+          </div>
+        </div>
+        <div class="cohort-wrapper" id="cohortHeatmap">
+          <div class="cohort-loading">Loading cohort data…</div>
+        </div>
+      </div>
+
+      <div class="chart-row-2 mt-24">
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div class="chart-card-title">Average Retention Curve</div>
+            <div class="chart-card-sub">How retention decays across all cohorts</div>
+          </div>
+          <div class="chart-container">
+            <canvas id="retentionCurveChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div class="chart-card-title">Cohort Comparison</div>
+            <div class="chart-card-sub">Month 1 retention by cohort</div>
+          </div>
+          <div class="chart-container">
+            <canvas id="cohortBarChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB: PREDICTIONS
+         ========================================================= -->
+    <section class="tab-panel" id="tab-predictions">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h1 class="panel-title">Real-Time Churn Predictor</h1>
+          <p class="panel-subtitle">Enter customer data to get instant churn probability with risk breakdown</p>
+        </div>
+      </div>
+
+      <div class="predictor-layout">
+        <div class="predictor-form-wrap">
+          <div class="form-section-title">👤 Demographics</div>
+          <div class="form-grid-4">
+            <div class="form-group">
+              <label class="form-label" for="p_gender">Gender</label>
+              <select class="form-control" id="p_gender">
+                <option>Male</option><option>Female</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="p_senior">Senior Citizen</label>
+              <select class="form-control" id="p_senior">
+                <option value="0">No</option><option value="1">Yes</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="p_partner">Partner</label>
+              <select class="form-control" id="p_partner">
+                <option>No</option><option>Yes</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="p_dependents">Dependents</label>
+              <select class="form-control" id="p_dependents">
+                <option>No</option><option>Yes</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-section-title mt-16">📋 Account Details</div>
+          <div class="form-grid-4">
+            <div class="form-group">
+              <label class="form-label" for="p_tenure">Tenure (months)</label>
+              <input class="form-control" type="number" id="p_tenure" value="12" min="1" max="72" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="p_contract">Contract</label>
+              <select class="form-control" id="p_contract">
+                <option>Month-to-month</option><option>One year</option><option>Two year</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="p_payment">Payment Method</label>
+              <select class="form-control" id="p_payment">
+                <option>Electronic check</option>
+                <option>Mailed check</option>
+                <option>Bank transfer (automatic)</option>
+                <option>Credit card (automatic)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="p_paperless">Paperless Billing</label>
+              <select class="form-control" id="p_paperless">
+                <option>Yes</option><option>No</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-section-title mt-16">🌐 Services</div>
+          <div class="form-grid-4">
+            <div class="form-group">
+              <label class="form-label" for="p_internet">Internet Service</label>
+              <select class="form-control" id="p_internet">
+                <option>DSL</option><option>Fiber optic</option><option>No</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="p_phone">Phone Service</label>
+              <select class="form-control" id="p_phone">
+                <option>Yes</option><option>No</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="p_security">Online Security</label>
+              <select class="form-control" id="p_security">
+                <option>No</option><option>Yes</option><option>No internet service</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="p_techsupport">Tech Support</label>
+              <select class="form-control" id="p_techsupport">
+                <option>No</option><option>Yes</option><option>No internet service</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="p_streaming_tv">Streaming TV</label>
+              <select class="form-control" id="p_streaming_tv">
+                <option>No</option><option>Yes</option><option>No internet service</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="p_streaming_movies">Streaming Movies</label>
+              <select class="form-control" id="p_streaming_movies">
+                <option>No</option><option>Yes</option><option>No internet service</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="p_monthly">Monthly Charges ($)</label>
+              <input class="form-control" type="number" id="p_monthly" value="65.00" min="18" max="120" step="0.01" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="p_total">Total Charges ($)</label>
+              <input class="form-control" type="number" id="p_total" value="780.00" min="18" step="0.01" />
+            </div>
+          </div>
+
+          <div class="predict-actions mt-20">
+            <div class="model-selector-wrap">
+              <label>Model:</label>
+              <select class="topbar-select" id="p_model">
+                <option value="Random Forest">🌲 Random Forest</option>
+                <option value="XGBoost">⚡ XGBoost</option>
+                <option value="Logistic Regression">📈 Logistic Regression</option>
+              </select>
+            </div>
+            <button class="btn-predict" onclick="runPrediction()" id="predictBtn">
+              🔮 Predict Churn
+            </button>
+            <button class="btn-ghost-sm" onclick="fillHighRisk()">Fill High-Risk</button>
+            <button class="btn-ghost-sm" onclick="fillLowRisk()">Fill Low-Risk</button>
+          </div>
+        </div>
+
+        <!-- Result Panel -->
+        <div class="result-panel" id="resultCard">
+          <div class="result-panel-title">Prediction Result</div>
+          <div id="resultContent">
+            <div class="result-placeholder">
+              <div class="placeholder-icon">🎯</div>
+              <p>Fill in customer details<br/>and click <strong>Predict Churn</strong><br/>to see the ML-powered result.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB: CUSTOMERS
+         ========================================================= -->
+    <section class="tab-panel" id="tab-customers">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h1 class="panel-title">Customer Dataset</h1>
+          <p class="panel-subtitle">Browse, search and filter the full customer database</p>
+        </div>
+        <div id="tableTotal" class="panel-badge"></div>
+      </div>
+
+      <div class="table-controls">
+        <input class="search-input" type="text" id="searchInput" placeholder="🔍 Search by Customer ID…" oninput="debounceSearch()" />
+        <select class="topbar-select" id="churnFilter" onchange="loadCustomers(1)">
+          <option value="">All Customers</option>
+          <option value="1">Churned Only</option>
+          <option value="0">Retained Only</option>
+        </select>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Customer ID</th>
+              <th>Gender</th>
+              <th>Tenure</th>
+              <th>Contract</th>
+              <th>Internet</th>
+              <th>Monthly $</th>
+              <th>Total $</th>
+              <th>Satisfaction</th>
+              <th>NPS</th>
+              <th>Region</th>
+              <th>Churn</th>
+            </tr>
+          </thead>
+          <tbody id="customerTableBody">
+            <tr><td colspan="11" class="table-loading">Loading…</td></tr>
+          </tbody>
+        </table>
+        <div class="pagination" id="pagination">
+          <div class="pagination-info" id="paginationInfo"></div>
+          <div class="page-btns">
+            <button class="page-btn" id="prevBtn" onclick="loadCustomers(currentPage - 1)">‹ Prev</button>
+            <span class="page-current" id="pageIndicator">—</span>
+            <button class="page-btn" id="nextBtn" onclick="loadCustomers(currentPage + 1)">Next ›</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB: RECOMMENDATIONS
+         ========================================================= -->
+    <section class="tab-panel" id="tab-recommendations">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h1 class="panel-title">AI Business Recommendations</h1>
+          <p class="panel-subtitle">Data-driven, prioritized strategies to maximize retention and revenue</p>
+        </div>
+      </div>
+
+      <!-- Summary Stats -->
+      <div class="rec-summary" id="recSummary">
+        <div class="rec-sum-card critical">
+          <div class="rec-sum-val" id="recCritical">—</div>
+          <div class="rec-sum-label">Critical</div>
+        </div>
+        <div class="rec-sum-card high">
+          <div class="rec-sum-val" id="recHigh">—</div>
+          <div class="rec-sum-label">High Priority</div>
+        </div>
+        <div class="rec-sum-card medium">
+          <div class="rec-sum-val" id="recMedium">—</div>
+          <div class="rec-sum-label">Medium</div>
+        </div>
+        <div class="rec-sum-card strategic">
+          <div class="rec-sum-val" id="recStrategic">—</div>
+          <div class="rec-sum-label">Strategic</div>
+        </div>
+        <div class="rec-sum-card revenue">
+          <div class="rec-sum-val" id="recRevenue">—</div>
+          <div class="rec-sum-label">Revenue Potential</div>
+        </div>
+      </div>
+
+      <!-- Recommendation Cards -->
+      <div class="rec-cards" id="recCards">
+        <div class="rec-loading">Loading recommendations…</div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Scripts -->
+<script src="js/charts.js"></script>
+<script src="js/predictor.js"></script>
+<script src="js/segments.js"></script>
+<script src="js/forecasting.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "extraPaths": ["backend"],
+  "reportMissingTypeStubs": "none",
+  "reportMissingModuleSource": "none",
+  "typeCheckingMode": "basic"
+}
